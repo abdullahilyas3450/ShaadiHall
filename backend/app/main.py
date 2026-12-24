@@ -31,3 +31,9 @@ app.include_router(ws.router)
 @app.get("/")
 async def root():
     return {"message": "Welcome to the Hall Booking System API"}
+
+
+@app.get("/health")
+async def health():
+    """Liveness only. No database or paid external calls."""
+    return {"status": "ok"}

@@ -4,7 +4,6 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@/store/authStore";
 import { NavBar } from "@/components/layout/NavBar";
-import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function AdminLayout({
@@ -39,8 +38,7 @@ export default function AdminLayout({
     <div className="min-h-screen flex flex-col bg-gray-50">
       <NavBar />
       <div className="flex flex-1">
-        <AdminSidebar />
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className="flex-1 min-w-0 max-w-7xl mx-auto w-full p-4 sm:p-8">
           {children}
         </main>
       </div>

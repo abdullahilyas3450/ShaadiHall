@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import AwareDatetime, BaseModel, EmailStr, Field, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
@@ -70,12 +70,12 @@ class HallResponse(HallBase):
 class BookingBase(BaseSchema):
     hall_id: UUID
     title: str
-    start_time: datetime
-    end_time: datetime
+    start_time: AwareDatetime
+    end_time: AwareDatetime
     notes: Optional[str] = None
 
 class BookingCreate(BookingBase):
-    pass
+    guests: int | None = Field(default=None, gt=0)
 
 class BookingResponse(BookingBase):
     id: UUID
@@ -84,9 +84,11 @@ class BookingResponse(BookingBase):
     total_price: Decimal
     created_at: datetime
 
-class BookingWithDetails(BookingResponse):
-    user: UserResponse
+class CustomerBooking(BookingResponse):
     hall: HallResponse
+
+class BookingWithDetails(CustomerBooking):
+    user: UserResponse
 
 # Admin Schemas
 class AdminStats(BaseModel):
@@ -101,10 +103,17 @@ class ChatMessage(BaseModel):
     content: str
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=4000)
     conversation_history: List[ChatMessage] = []
 
 class ChatResponse(BaseModel):
     message: str
     halls: Optional[List[dict]] = None
     booking: Optional[dict] = None
+    review: Optional[dict] = None
+    reservations: Optional[List[dict]] = None
+
+
+class ChatDecision(BaseModel):
+    review_id: UUID
+    confirm: bool = Field(strict=True)

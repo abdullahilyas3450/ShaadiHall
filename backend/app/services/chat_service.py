@@ -1,137 +1,124 @@
+import asyncio
 import json
-import aiosqlite
-from typing import List
-from ..schemas import ChatMessage
-from sqlalchemy.ext.asyncio import AsyncSession
-from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, SystemMessage
 import logging
+import re
+from uuid import UUID
+
+from fastapi import HTTPException
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import settings
+from .chat_reviews import ChatReviews, language, local
 
 logger = logging.getLogger(__name__)
-
-DB_PATH = "checkpoints.db"
 
 
 class ChatService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_response(
-        self,
-        user_id: str,
-        user_email: str,
-        user_name: str,
-        message: str,
-        history: List[ChatMessage],
-    ):
-        from app.agent.graph import get_graph
-
-        config = {"configurable": {"thread_id": user_id}}
-
-        # Inject user context so the agent knows who it's talking to.
-        # This is prepended as a system message before the user's actual message.
-        user_context = (
-            f"[SYSTEM CONTEXT] The logged-in customer is: "
-            f"Name: {user_name}, Email: {user_email}, User ID: {user_id}. "
-            f"Use this information for bookings automatically. "
-            f"Do NOT ask the customer for their name or email — you already have it."
+    async def history(self, user_id):
+        turns = await self.db.scalar(
+            text("SELECT turns FROM chat_memory WHERE user_id = :id"), {"id": user_id}
         )
+        # Release the connection while waiting for the model and its tools.
+        await self.db.commit()
+        return turns or []
 
-        input_state = {
-            "messages": [
-                SystemMessage(content=user_context),
-                HumanMessage(content=message),
-            ]
-        }
+    async def remember(self, user_id, turn):
+        # Atomic append, keeping the last ten complete exchanges per customer.
+        await self.db.execute(text("""
+            INSERT INTO chat_memory (user_id, turns) VALUES (:id, CAST(:turn AS jsonb))
+            ON CONFLICT (user_id) DO UPDATE SET turns =
+                (CASE WHEN jsonb_array_length(chat_memory.turns) >= 10
+                      THEN chat_memory.turns - 0 ELSE chat_memory.turns END) || EXCLUDED.turns
+        """), {"id": user_id, "turn": json.dumps([turn])})
+        await self.db.commit()
 
+    async def get_response(self, user_id: str, message: str):
+        message = message.strip()
+        turns = await self.history(user_id)
+        lang = language(message, turns[-1].get("language", "en") if turns else "en")
+        reviews = ChatReviews(self.db, user_id)
+        if re.fullmatch(r"(yes|confirm(?: booking| cancellation)?|review|pending review|haan|han|ji|ہاں|جی|تصدیق)[.! ]*", message, re.I):
+            return await reviews.current(lang)
+        if re.search(r"\b(cancel|cancelled|cancellation|mansookh)\b|منسوخ|کینسل", message, re.I):
+            match = re.search(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", message, re.I)
+            if match:
+                return await reviews.cancel_review(UUID(match[0]), lang)
+            return await reviews.reservations(lang)
+        if re.search(r"\b(my bookings|booking history|meri bookings?|my reservations)\b|میری بکنگ", message, re.I):
+            return await reviews.reservations(lang)
+
+        fallback = {"message": local(lang,
+            "The AI assistant is unavailable. Browse Halls or type ‘My bookings’ to manage reservations.",
+            "AI abhi dastiyab nahi. Halls dekhein ya ‘meri bookings’ likhein.",
+            "اس وقت اے آئی دستیاب نہیں ہے۔ ہالز دیکھیں یا ’میری بکنگ‘ لکھیں۔")}
+        if not settings.OPENROUTER_API_KEY:
+            return fallback
+
+        # Bound input size independently of the database retention window.
+        recent = []
+        remaining = 6500
+        for turn in reversed(turns):
+            remaining -= len(turn["question"]) + len(turn["answer"])
+            if remaining < 0:
+                break
+            recent.append(turn)
+        messages = []
+        for turn in reversed(recent):
+            messages.extend([HumanMessage(content=turn["question"]), AIMessage(content=turn["answer"])])
+        messages.append(HumanMessage(content=message))
         try:
-            async with aiosqlite.connect(DB_PATH) as conn:
-                app = get_graph(conn)
+            from ..agent.graph import get_graph
+            async with asyncio.timeout(25):
+                state = await get_graph().ainvoke({"messages": messages})
+            last = state["messages"][-1]
+            if isinstance(last, ToolMessage):
+                data = json.loads(last.content)
+                result = await self.tool_response(data, reviews, lang)
+            elif isinstance(last, AIMessage) and last.text.strip() and not last.text.lstrip().startswith(("{", "[", "<")):
+                result = {"message": last.text.strip()}
+            else:
+                return fallback
+        except HTTPException as exc:
+            await self.db.rollback()
+            result = {"message": exc.detail}
+        except Exception:
+            await self.db.rollback()
+            logger.warning("Assistant request failed")
+            return fallback
 
-                # Get current state to know how many messages existed BEFORE this turn
-                current_state = await app.aget_state(config)
-                prev_count = (
-                    len(current_state.values.get("messages", []))
-                    if current_state.values
-                    else 0
-                )
+        context = result["message"]
+        if result.get("halls"):
+            context += "\nOptions: " + json.dumps([
+                {k: h[k] for k in ("id", "name", "total_price")} for h in result["halls"]
+            ])
+        if result.get("review"):
+            context += " Awaiting customer decision."
+        try:
+            await self.remember(user_id, {"question": message, "answer": context, "language": lang})
+        except Exception:
+            await self.db.rollback()
+            logger.warning("Could not save chat history")
+        return result
 
-                response_state = await app.ainvoke(input_state, config=config)
-                all_messages = response_state["messages"]
-
-                # Only look at NEW messages from this turn
-                new_messages = all_messages[prev_count:]
-
-                # Extract halls ONLY from new ToolMessages in this turn
-                halls = []
-                for msg in new_messages:
-                    if isinstance(msg, ToolMessage):
-                        try:
-                            data = json.loads(msg.content)
-                            if "halls" in data:
-                                halls = data["halls"]
-                        except Exception:
-                            continue
-
-                # Extract booking confirmation from this turn
-                booking = None
-                for msg in new_messages:
-                    if isinstance(msg, ToolMessage):
-                        try:
-                            data = json.loads(msg.content)
-                            if data.get("status") == "confirmed" and "booking_id" in data:
-                                booking = data
-                        except Exception:
-                            continue
-
-                # Find the latest AI text response from this turn
-                final_message = None
-                for msg in reversed(new_messages):
-                    if isinstance(msg, AIMessage) and msg.content:
-                        if isinstance(msg.content, list):
-                            text_bits = [
-                                c.get("text", "") if isinstance(c, dict) else str(c)
-                                for c in msg.content
-                            ]
-                            content = " ".join(text_bits).strip()
-                            if content and not content.startswith("[{"):
-                                final_message = content
-                                break
-                        elif isinstance(msg.content, str):
-                            content = msg.content.strip()
-                            # Skip raw JSON / tool call outputs
-                            if content and not (
-                                content.startswith("{") and content.endswith("}")
-                            ):
-                                final_message = content
-                                break
-
-                if not final_message:
-                    for msg in reversed(new_messages):
-                        if (
-                            isinstance(msg, AIMessage)
-                            and hasattr(msg, "tool_calls")
-                            and msg.tool_calls
-                        ):
-                            final_message = (
-                                "I'm looking into that for you right now..."
-                            )
-                            break
-
-                if not final_message:
-                    final_message = "I've processed your request. Is there anything else I can help with?"
-
-                return {
-                    "message": final_message,
-                    "halls": halls if halls else None,
-                    "booking": booking,
-                }
-
-        except Exception as e:
-            logger.error(f"Error in ChatService: {str(e)}")
-            import traceback
-            logger.error(traceback.format_exc())
-            return {
-                "message": "I'm sorry, I encountered a temporary technical issue. Please try again in a moment.",
-                "halls": None,
-                "booking": None,
-            }
+    async def tool_response(self, data, reviews, lang):
+        if "draft" in data:
+            return await reviews.prepare(data["draft"], lang)
+        if "history" in data:
+            return await reviews.reservations(lang)
+        if "error" in data:
+            return {"message": data["error"]}
+        if "available" in data:
+            data = {"halls": [data] if data["available"] else []}
+        halls = data["halls"]
+        message = local(lang, "Available halls for your time slot. Prices are totals in PKR.",
+                        "Yeh halls aap ke waqt par khali hain. Poori qeemat PKR mein hai.",
+                        "یہ ہال آپ کے وقت پر دستیاب ہیں۔ کل قیمت پاکستانی روپے میں ہے۔") if halls else local(
+            lang, "No matches. Would you like to change the time, area or budget?",
+            "Koi hall nahi mila. Waqt, ilaqa ya budget badlein?",
+            "کوئی ہال نہیں ملا۔ کیا آپ وقت، علاقہ یا بجٹ بدلنا چاہیں گے؟")
+        return {"message": message, "halls": halls}

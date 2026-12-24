@@ -1,65 +1,52 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Hall } from "@/types";
+import React, { useState } from "react";
+import { Hall, BookingCreate } from "@/types";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { formatCurrency } from "@/lib/utils";
 
-interface BookingModalProps {
-  hall: Hall | null;
-  isOpen: boolean;
-  onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
-}
+import { useRouter } from "next/navigation";
+import api from "@/lib/api";
+import { messageFor } from "@/lib/errors";
 
-export const BookingModal = ({ hall, isOpen, onClose, onSubmit }: BookingModalProps) => {
+export function BookingModal({ hall, onClose }: { hall: Hall; onClose: () => void }) {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     title: "",
     startTime: "",
     endTime: "",
     notes: "",
   });
-  const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (hall && formData.startTime && formData.endTime) {
-      const start = new Date(formData.startTime);
-      const end = new Date(formData.endTime);
-      if (end > start) {
-        const hours = (end.getTime() - start.getTime()) / (1000 * 3600);
-        setTotalPrice(hours * hall.price_per_hour);
-      } else {
-        setTotalPrice(0);
-      }
-    } else {
-      setTotalPrice(0);
-    }
-  }, [formData, hall]);
+  const duration = Date.parse(formData.endTime + "+05:00") - Date.parse(formData.startTime + "+05:00");
+  const totalPrice = duration > 0 ? duration / 3600000 * hall.price_per_hour : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     setIsLoading(true);
     try {
-      await onSubmit({
-        hall_id: hall?.id,
-        title: formData.title,
-        start_time: new Date(formData.startTime).toISOString(),
-        end_time: new Date(formData.endTime).toISOString(),
+      await api.post("/bookings/", {
+        hall_id: hall.id,
+        title: formData.title.trim(),
+        start_time: new Date(formData.startTime + "+05:00").toISOString(),
+        end_time: new Date(formData.endTime + "+05:00").toISOString(),
         notes: formData.notes,
-      });
+      } satisfies BookingCreate);
+      router.push("/my-bookings");
       onClose();
     } catch (error) {
-      console.error(error);
+      setError(messageFor(error, "Unable to book this hall."));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Book ${hall?.name}`}>
+    <Modal isOpen onClose={() => { if (!isLoading) onClose(); }} title={`Book ${hall.name}`}>
       <form onSubmit={handleSubmit} className="space-y-6">
         <Input
           label="Event Title"
@@ -68,17 +55,17 @@ export const BookingModal = ({ hall, isOpen, onClose, onSubmit }: BookingModalPr
           onChange={(e) => setFormData({ ...formData, title: e.target.value })}
           placeholder="e.g. Wedding Reception"
         />
-        
-        <div className="grid grid-cols-2 gap-4">
+
+        <div className="grid sm:grid-cols-2 gap-4">
           <Input
-            label="Start Time"
+            label="Start Time (PKT)"
             type="datetime-local"
             required
             value={formData.startTime}
             onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
           />
           <Input
-            label="End Time"
+            label="End Time (PKT)"
             type="datetime-local"
             required
             value={formData.endTime}
@@ -87,8 +74,8 @@ export const BookingModal = ({ hall, isOpen, onClose, onSubmit }: BookingModalPr
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Notes (Optional)</label>
-          <textarea
+          <label htmlFor="notes" className="text-sm font-medium text-gray-700">Notes (Optional)</label>
+          <textarea id="notes"
             className="w-full rounded-md border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none min-h-[100px]"
             value={formData.notes}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -98,20 +85,22 @@ export const BookingModal = ({ hall, isOpen, onClose, onSubmit }: BookingModalPr
 
         <div className="bg-blue-50 p-4 rounded-xl flex items-center justify-between border border-blue-100">
           <div>
-            <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider">Estimated Price</p>
-            <p className="text-2xl font-bold text-blue-900">{formatCurrency(totalPrice)}</p>
+            <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider">Estimated total</p>
+            <p aria-live="polite" className="text-xl font-bold text-blue-900">{formatCurrency(totalPrice)}</p>
           </div>
           <div className="text-right">
-            <p className="text-xs text-gray-500">{hall?.price_per_hour}/hour</p>
-            <p className="text-xs text-gray-500">Includes all taxes</p>
+            <p className="text-xs text-gray-500">{formatCurrency(Number(hall.price_per_hour))}/hr</p>
+            <p className="text-xs text-gray-500">Pakistan time</p>
           </div>
         </div>
 
-        <Button 
-          type="submit" 
-          className="w-full py-4 text-lg" 
+        {duration <= 0 && <p role="alert">Choose an end time after the start.</p>}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Button
+          type="submit"
+          className="w-full py-4 text-lg"
           isLoading={isLoading}
-          disabled={totalPrice <= 0}
+          disabled={totalPrice <= 0 || !formData.title.trim()}
         >
           Confirm Booking
         </Button>

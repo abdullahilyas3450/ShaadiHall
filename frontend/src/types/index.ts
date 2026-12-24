@@ -32,6 +32,8 @@ export interface Hall {
   created_at: string;
 }
 
+export type HallInput = Omit<Hall, "id" | "is_active" | "created_at">;
+
 export type BookingStatus = 'confirmed' | 'cancelled' | 'pending';
 
 export interface Booking {
@@ -67,20 +69,41 @@ export interface ChatHall {
   name: string;
   location: string;
   capacity: number;
-  price_per_day: number;
+  total_price: number;
+  price_per_hour: number;
   description: string;
   image_url: string;
 }
 
+interface ReservationDetails {
+  hall_name: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  total_price: string;
+}
+
+export interface ChatReview extends ReservationDetails {
+  action: "book" | "cancel";
+  review_id: string;
+  guests?: number;
+  phone?: string;
+  booking_id?: string;
+  language: "en" | "ur" | "roman";
+}
+
+export interface ChatReservation extends ReservationDetails {
+  booking_id: string;
+  status: BookingStatus;
+}
+
 export interface ChatMessage {
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   halls?: ChatHall[];
-  booking?: {
-    booking_id: string;
-    status: string;
-    message: string;
-  };
+  booking?: ChatReservation;
+  review?: ChatReview;
+  reservations?: ChatReservation[];
 }
 
 export interface AdminStats {

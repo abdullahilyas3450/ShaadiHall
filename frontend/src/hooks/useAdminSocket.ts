@@ -1,42 +1,51 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import type { LiveBooking } from "@/components/admin/LiveFeed";
+import { apiUrl } from "@/lib/api";
 
 export const useAdminSocket = () => {
-  const [liveBookings, setLiveBookings] = useState<any[]>([]);
-
-  const connect = useCallback(() => {
-    const token = localStorage.getItem("access_token");
-    if (!token) return;
-
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const host = process.env.NEXT_PUBLIC_API_URL?.replace(/^https?:\/\//, "") || "localhost:8000";
-    const ws = new WebSocket(`${protocol}//${host}/ws/admin/bookings?token=${token}`);
-
-    ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      if (data.type === "NEW_BOOKING") {
-        setLiveBookings((prev) => [
-          { ...data.booking, timestamp: Date.now() },
-          ...prev.slice(0, 19), // Keep last 20
-        ]);
-      }
-    };
-
-    ws.onclose = () => {
-      // Reconnet after 3 seconds
-      setTimeout(connect, 3000);
-    };
-
-    return ws;
-  }, []);
+  const [connected, setConnected] = useState(false);
+  const [liveBookings, setLiveBookings] = useState<LiveBooking[]>([]);
 
   useEffect(() => {
-    const ws = connect();
-    return () => {
-      ws?.close();
-    };
-  }, [connect]);
+    let socket: WebSocket | undefined;
+    let retry: number | undefined;
+    let disposed = false;
 
-  return { liveBookings };
+    function connect() {
+      const token = localStorage.getItem("access_token");
+      if (!token || disposed) return;
+
+      const url = new URL(apiUrl + "/ws/admin/bookings", window.location.origin);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("token", token);
+      socket = new WebSocket(url);
+      socket.onopen = () => setConnected(true);
+      socket.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.type === "NEW_BOOKING") {
+          setLiveBookings((prev) => [
+            { ...data.booking, timestamp: Date.now() },
+            ...prev.slice(0, 19),
+          ]);
+        }
+      };
+      socket.onclose = (event) => {
+        if (!disposed) setConnected(false);
+        if (!disposed && event.code !== 1008) {
+          retry = window.setTimeout(connect, 3000);
+        }
+      };
+    }
+
+    connect();
+    return () => {
+      disposed = true;
+      window.clearTimeout(retry);
+      socket?.close();
+    };
+  }, []);
+
+  return { liveBookings, connected };
 };

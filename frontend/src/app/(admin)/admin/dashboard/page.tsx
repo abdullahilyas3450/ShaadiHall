@@ -1,25 +1,27 @@
 "use client";
 
-import React from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
 import { useAdmin } from "@/hooks/useAdmin";
 import { useAdminSocket } from "@/hooks/useAdminSocket";
 import { StatsCard } from "@/components/admin/StatsCard";
 import { LiveFeed } from "@/components/admin/LiveFeed";
 import { Spinner } from "@/components/ui/Spinner";
-import { Calendar, DollarSign, Users, Building2, TrendingUp } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
+import { Calendar, Banknote, Building2, TrendingUp } from "lucide-react";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
-  const { stats, isLoading } = useAdmin();
-  const { liveBookings } = useAdminSocket();
+  const { stats, isLoading, error, allBookings } = useAdmin(true);
+  const { liveBookings, connected } = useAdminSocket();
 
+  if (error) return <p role="alert">{error}</p>;
   if (isLoading || !stats) return <Spinner size="xl" className="mt-20" />;
 
   return (
     <div className="space-y-8">
       <header>
         <h1 className="text-3xl font-black text-gray-900">Admin Dashboard</h1>
-        <p className="text-gray-500">Welcome back, here's what's happening today.</p>
+        <p className="text-gray-500">Welcome back, here’s what’s happening today.</p>
       </header>
 
       {/* Stats Grid */}
@@ -29,23 +31,21 @@ export default function AdminDashboardPage() {
           value={stats.total_bookings}
           icon={Calendar}
           color="blue"
-          trend={{ value: 12, isUp: true }}
           description="Total lifetime bookings"
         />
         <StatsCard
-          title="Total Revenue"
+          title="Booking value"
           value={formatCurrency(Number(stats.total_revenue))}
-          icon={DollarSign}
+          icon={Banknote}
           color="green"
-          trend={{ value: 8, isUp: true }}
-          description="Confirmed payments"
+          description="Confirmed reservations"
         />
         <StatsCard
           title="Today's Bookings"
           value={stats.bookings_today}
           icon={TrendingUp}
           color="yellow"
-          description="Updated 1m ago"
+          description="Created today (PKT)"
         />
         <StatsCard
           title="Active Halls"
@@ -59,23 +59,20 @@ export default function AdminDashboardPage() {
       {/* Content Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-8">
-          {/* We could add a chart here if library was available */}
-          <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm h-[400px] flex items-center justify-center relative overflow-hidden group">
-            <div className="absolute inset-0 bg-blue-600/5 group-hover:bg-blue-600/[0.08] transition-colors" />
-            <div className="relative text-center space-y-4">
-              <div className="bg-blue-600 text-white p-4 rounded-2xl inline-block shadow-xl shadow-blue-200">
-                <TrendingUp className="h-8 w-8" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-gray-900">Revenue Analytics</h3>
-                <p className="text-sm text-gray-500 max-w-xs mx-auto">Full reporting and visual analytics are under maintenance. Your data is still being tracked safely.</p>
-              </div>
+          <section className="bg-white p-6 rounded-2xl border border-gray-100">
+            <div className="flex justify-between gap-4 items-center">
+              <h2 className="font-serif text-2xl">Recent bookings</h2>
+              <Link className="underline text-blue-600 text-sm" href="/admin/bookings">View all</Link>
             </div>
-          </div>
+            {allBookings.map(b => <div key={b.id} className="flex flex-wrap gap-2 items-center justify-between py-5 border-b border-gray-100">
+              <div><p>{b.title}</p><p className="text-sm text-gray-500">{b.hall?.name} · {formatDate(b.start_time)}</p></div>
+              <Badge variant={b.status}>{b.status}</Badge>
+            </div>)}
+            {!allBookings.length && <p className="mt-4">No bookings yet.</p>}
+          </section>
         </div>
-        
-        <div className="h-[600px]">
-          <LiveFeed bookings={liveBookings} />
+        <div className="h-[460px]">
+          <LiveFeed connected={connected} bookings={liveBookings} />
         </div>
       </div>
     </div>

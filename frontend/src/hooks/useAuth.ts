@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { messageFor } from "@/lib/errors";
 import api from "@/lib/api";
-import { setTokens, clearTokens } from "@/lib/auth";
+import { setTokens } from "@/lib/auth";
 import { useAuthContext } from "@/store/authStore";
-import { LoginRequest, UserCreate, User } from "@/types";
+import { LoginRequest, UserCreate } from "@/types";
 
 export const useAuth = () => {
   const { login: setAuthUser, logout: clearAuthUser } = useAuthContext();
@@ -20,8 +21,8 @@ export const useAuth = () => {
       setTokens(access_token, refresh_token);
       setAuthUser(user);
       return user;
-    } catch (err: any) {
-      const message = err.response?.data?.detail || "Login failed";
+    } catch (err) {
+      const message = messageFor(err, "Login failed");
       setError(message);
       throw err;
     } finally {
@@ -38,8 +39,8 @@ export const useAuth = () => {
       setTokens(access_token, refresh_token);
       setAuthUser(user);
       return user;
-    } catch (err: any) {
-      const message = err.response?.data?.detail || "Registration failed";
+    } catch (err) {
+      const message = messageFor(err, "Registration failed");
       setError(message);
       throw err;
     } finally {

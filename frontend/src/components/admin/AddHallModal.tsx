@@ -5,11 +5,13 @@ import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 
+import type { HallInput } from "@/types";
+
 interface AddHallModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
-  initialData?: any;
+  onSubmit: (data: HallInput) => Promise<void>;
+  initialData?: HallInput | null;
 }
 
 export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHallModalProps) => {
@@ -21,6 +23,7 @@ export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHall
     price_per_hour: 0,
     image_url: "",
   });
+  const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,8 +32,8 @@ export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHall
     try {
       await onSubmit(formData);
       onClose();
-    } catch (error) {
-      console.error(error);
+    } catch {
+      setError("Couldn’t save this venue. Check your details and try again.");
     } finally {
       setIsLoading(false);
     }
@@ -47,10 +50,10 @@ export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHall
           placeholder="Grand Ballroom"
         />
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-gray-700">Description</label>
-          <textarea
+          <label htmlFor="description" className="text-sm font-medium text-gray-700">Description</label>
+          <textarea id="description"
             className="w-full rounded-md border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            value={formData.description}
+            value={formData.description ?? ""}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             placeholder="Describe the venue..."
           />
@@ -58,16 +61,16 @@ export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHall
         <div className="grid grid-cols-2 gap-4">
           <Input
             label="Capacity"
-            type="number"
+            type="number" min={1}
             required
-            value={formData.capacity}
+            value={formData.capacity || ""}
             onChange={(e) => setFormData({ ...formData, capacity: parseInt(e.target.value) })}
           />
           <Input
-            label="Price per Hour"
-            type="number"
+            label="PKR per hour" step="0.01"
+            type="number" min={1}
             required
-            value={formData.price_per_hour}
+            value={formData.price_per_hour || ""}
             onChange={(e) => setFormData({ ...formData, price_per_hour: parseFloat(e.target.value) })}
           />
         </div>
@@ -76,14 +79,15 @@ export const AddHallModal = ({ isOpen, onClose, onSubmit, initialData }: AddHall
           required
           value={formData.location}
           onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-          placeholder="New York, NY"
+          placeholder="Gulberg, Lahore"
         />
         <Input
-          label="Image URL"
-          value={formData.image_url}
+          label="Image URL" type="url" pattern="https?://.+"
+          value={formData.image_url ?? ""}
           onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
           placeholder="https://..."
         />
+        {error && <p role="alert">{error}</p>}
         <Button 
           type="submit" 
           className="w-full" 

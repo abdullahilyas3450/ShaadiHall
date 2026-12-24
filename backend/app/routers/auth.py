@@ -41,7 +41,7 @@ async def login(login_data: LoginRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == login_data.email))
     user = result.scalars().first()
     
-    if not user or not AuthService.verify_password(login_data.password, user.hashed_password):
+    if not user or not user.is_active or not AuthService.verify_password(login_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
     access_token = AuthService.create_access_token(data={"sub": user.email, "role": user.role})
@@ -62,7 +62,7 @@ async def refresh(refresh_data: TokenRefresh, db: AsyncSession = Depends(get_db)
     email = payload.get("sub")
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalars().first()
-    if not user:
+    if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="User not found")
 
     new_access_token = AuthService.create_access_token(data={"sub": user.email, "role": user.role})

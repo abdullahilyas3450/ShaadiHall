@@ -1,0 +1,16 @@
+alembic
+asyncpg
+bcrypt==4.0.1
+fastapi
+httpx
+langchain-core
+langchain-openrouter
+langgraph
+passlib
+pydantic[email]>=2
+pydantic-settings
+python-jose[cryptography]
+slowapi
+sqlalchemy[asyncio]>=2
+uvicorn
+websockets

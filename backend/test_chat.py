@@ -24,16 +24,13 @@ async def test_chat():
             # Test 1: Multi-detail message
             response = await chat_service.get_response(
                 user_id=str(user.id),
-                user_email=user.email,
-                user_name=user.full_name,
-                message="I want to book a wedding hall in DHA for 200 guests with budget 500000 on 2026-06-15",
-                history=[],
+                message="I want to book a wedding hall in DHA for 200 guests with budget 500000 on 2031-06-15 from 18:00 to 22:00",
             )
             print(f"AI: {response['message']}")
             if response.get("halls"):
                 print(f"   → {len(response['halls'])} halls returned")
                 for h in response["halls"]:
-                    print(f"     • {h['name']} - PKR {h['price_per_day']:,.0f}/day")
+                    print(f"     • {h['name']} - PKR {h['total_price']:,.0f} total")
             if response.get("booking"):
                 print(f"   → Booking: {response['booking']}")
             print("-" * 50)

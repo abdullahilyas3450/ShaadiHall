@@ -1,38 +1,40 @@
 "use client";
 
+import { VenuePhoto } from "@/components/halls/VenuePhoto";
 import React, { useState } from "react";
 import { useHalls } from "@/hooks/useHalls";
-import { useAdmin } from "@/hooks/useAdmin";
+
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { AddHallModal } from "@/components/admin/AddHallModal";
 import { Badge } from "@/components/ui/Badge";
-import { Edit, Trash2, Plus, LayoutGrid, List } from "lucide-react";
+import { Edit, Trash2, Plus } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import type { Hall, HallInput } from "@/types";
 import api from "@/lib/api";
 
 export default function AdminHallsPage() {
-  const { halls, isLoading, refreshHalls } = useHalls();
-  const { addHall } = useAdmin();
+  const { halls, error, isLoading, refreshHalls } = useHalls();
+  const [notice, setNotice] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [editingHall, setEditingHall] = useState<any>(null);
+  const [editingHall, setEditingHall] = useState<Hall | null>(null);
 
   const handleDeactivate = async (id: string) => {
     if (window.confirm("Are you sure you want to deactivate this hall? It will no longer be bookable.")) {
       try {
         await api.delete(`/halls/${id}`);
         refreshHalls();
-      } catch (err) {
-        console.error(err);
+      } catch {
+        setNotice("Couldn’t deactivate this venue. Please retry.");
       }
     }
   };
 
-  const handleSubmit = async (data: any) => {
+  const handleSubmit = async (data: HallInput) => {
     if (editingHall) {
       await api.patch(`/halls/${editingHall.id}`, data);
     } else {
-      await addHall(data);
+      await api.post("/halls/", data);
     }
     refreshHalls();
   };
@@ -46,14 +48,16 @@ export default function AdminHallsPage() {
           <h1 className="text-3xl font-black text-gray-900">Hall Management</h1>
           <p className="text-gray-500">Add, edit, or deactivate venues in your system.</p>
         </div>
-        <Button onClick={() => { setEditingHall(null); setIsAddModalOpen(true); }} className="px-6 py-6 rounded-2xl shadow-lg shadow-blue-100">
+        <Button onClick={() => { setEditingHall(null); setIsAddModalOpen(true); }} className="px-6 py-3 rounded-2xl shadow-lg shadow-blue-100">
           <Plus className="h-5 w-5 mr-2" />
           Add New Venue
         </Button>
       </header>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm text-left text-gray-500">
+      {notice && <p role="alert">{notice}</p>}
+      {error ? <p role="alert">{error} <button onClick={refreshHalls}>Retry</button></p> : !halls.length && <p>No active venues yet.</p>}
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-x-auto">
+        <table className="records w-full text-sm text-left text-gray-500">
           <thead className="text-xs text-gray-700 uppercase bg-gray-50/50 border-b">
             <tr>
               <th className="px-8 py-5 font-bold">Venue Name</th>
@@ -70,13 +74,7 @@ export default function AdminHallsPage() {
                 <td className="px-8 py-5">
                   <div className="flex items-center">
                     <div className="h-10 w-10 rounded-lg bg-gray-100 mr-3 flex-shrink-0 relative overflow-hidden">
-                      {hall.image_url ? (
-                        <img src={hall.image_url} alt="" className="object-cover h-full w-full" />
-                      ) : (
-                        <div className="flex items-center justify-center h-full w-full text-gray-400">
-                          <Plus className="h-4 w-4" />
-                        </div>
-                      )}
+                      <VenuePhoto hall={hall} thumbnail/>
                     </div>
                     <span className="font-bold text-gray-900">{hall.name}</span>
                   </div>
@@ -90,18 +88,18 @@ export default function AdminHallsPage() {
                   </Badge>
                 </td>
                 <td className="px-8 py-5">
-                  <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button 
-                      variant="outline" 
-                      size="icon" 
+                  <div className="flex items-center space-x-2">
+                    <Button
+                      aria-label={`Edit ${hall.name}`} variant="outline"
+                      size="icon"
                       className="h-9 w-9"
                       onClick={() => { setEditingHall(hall); setIsAddModalOpen(true); }}
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
+                    <Button
+                      aria-label={`Deactivate ${hall.name}`} variant="ghost"
+                      size="icon"
                       className="h-9 w-9 text-red-600 hover:bg-red-50 hover:text-red-700"
                       onClick={() => handleDeactivate(hall.id)}
                     >
@@ -115,12 +113,12 @@ export default function AdminHallsPage() {
         </table>
       </div>
 
-      <AddHallModal 
-        isOpen={isAddModalOpen} 
+      {isAddModalOpen && <AddHallModal key={editingHall?.id ?? "new"}
+        isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSubmit={handleSubmit}
         initialData={editingHall}
-      />
+      />}
     </div>
   );
 }

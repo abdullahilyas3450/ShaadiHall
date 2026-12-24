@@ -1,18 +1,18 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
+from pydantic import Field
 
 class Settings(BaseSettings):
-    SUPABASE_URL: str
-    SUPABASE_SERVICE_KEY: str
-    SUPABASE_ANON_KEY: str
-    DATABASE_URL: str
+    DATABASE_URL: str = Field(pattern=r"^postgresql\+asyncpg://.+")
     
-    JWT_SECRET_KEY: str
+    JWT_SECRET_KEY: str = Field(min_length=32)
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
-    ANTHROPIC_API_KEY: str
+    OPENROUTER_API_KEY: str = ""
+    EMAIL_SENDER: str = ""
+    EMAIL_PASSWORD: str = ""
     
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
@@ -21,6 +21,6 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3001",
     ]
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
 settings = Settings()

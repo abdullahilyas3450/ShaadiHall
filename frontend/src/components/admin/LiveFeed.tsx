@@ -2,10 +2,10 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShoppingBag, Clock, User } from "lucide-react";
+import { ShoppingBag, Clock } from "lucide-react";
 import { formatCurrency, formatTime } from "@/lib/utils";
 
-interface LiveBooking {
+export interface LiveBooking {
   id: string;
   title: string;
   hall_name: string;
@@ -16,21 +16,18 @@ interface LiveBooking {
 
 interface LiveFeedProps {
   bookings: LiveBooking[];
+  connected: boolean;
 }
 
-export const LiveFeed = ({ bookings }: LiveFeedProps) => {
+export const LiveFeed = ({ bookings, connected }: LiveFeedProps) => {
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-full overflow-hidden">
       <div className="p-6 border-b bg-gray-50/50">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-gray-900 flex items-center">
-            <span className="relative flex h-3 w-3 mr-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-            </span>
             Live Booking Feed
           </h3>
-          <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">Real-time</span>
+          <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">{connected ? "Connected" : "Offline"}</span>
         </div>
       </div>
       
@@ -57,7 +54,7 @@ export const LiveFeed = ({ bookings }: LiveFeedProps) => {
                 <span className="text-sm font-bold text-blue-600">{formatCurrency(Number(booking.total_price))}</span>
               </div>
               <div className="flex items-center space-x-4 ml-11">
-                <div className="flex items-center text-[10px] text-gray-400 font-medium uppercase tracking-tighter">
+                <div className="flex items-center text-[10px] text-gray-500 font-medium uppercase tracking-tighter">
                   <Clock className="h-3 w-3 mr-1" />
                   {formatTime(booking.start_time)}
                 </div>
@@ -65,9 +62,9 @@ export const LiveFeed = ({ bookings }: LiveFeedProps) => {
             </motion.div>
           ))}
           {bookings.length === 0 && (
-            <div className="h-full flex flex-col items-center justify-center text-center opacity-50 p-10">
+            <div className="h-full flex flex-col items-center justify-center text-center p-6">
               <Clock className="h-10 w-10 text-gray-300 mb-2 animate-pulse" />
-              <p className="text-sm text-gray-400">Waiting for incoming bookings...</p>
+              <p className="text-sm text-gray-500">{connected ? "Waiting for new bookings…" : "Live updates unavailable. Refresh for the latest bookings."}</p>
             </div>
           )}
         </AnimatePresence>

@@ -5,6 +5,7 @@ from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from datetime import date, datetime, timedelta
 from ..database import get_db
+from ..services.booking_service import LAHORE
 from ..models import Booking, Hall, User
 from ..schemas import BookingWithDetails, AdminStats
 from ..middleware.auth_middleware import get_admin_user
@@ -19,8 +20,8 @@ async def get_all_bookings(
     hall_id: Optional[UUID] = None,
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
-    page: int = 1,
-    limit: int = 10,
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     admin=Depends(get_admin_user)
 ):
@@ -34,9 +35,9 @@ async def get_all_bookings(
     if hall_id:
         query = query.where(Booking.hall_id == hall_id)
     if date_from:
-        query = query.where(Booking.start_time >= datetime.combine(date_from, datetime.min.time()))
+        query = query.where(Booking.start_time >= datetime.combine(date_from, datetime.min.time(), LAHORE))
     if date_to:
-        query = query.where(Booking.end_time <= datetime.combine(date_to, datetime.max.time()))
+        query = query.where(Booking.end_time <= datetime.combine(date_to, datetime.max.time(), LAHORE))
     
     query = query.order_by(Booking.created_at.desc()).offset((page - 1) * limit).limit(limit)
     
@@ -60,8 +61,8 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db), admin=Depends(get_
     total_bookings = await db.scalar(select(func.count(Booking.id)))
     total_revenue = await db.scalar(select(func.sum(Booking.total_price)).where(Booking.status == "confirmed")) or Decimal(0)
     
-    today_start = datetime.combine(date.today(), datetime.min.time())
-    today_end = datetime.combine(date.today(), datetime.max.time())
+    today_start = datetime.combine(datetime.now(LAHORE).date(), datetime.min.time(), LAHORE)
+    today_end = datetime.combine(datetime.now(LAHORE).date(), datetime.max.time(), LAHORE)
     bookings_today = await db.scalar(select(func.count(Booking.id)).where(and_(Booking.created_at >= today_start, Booking.created_at <= today_end)))
     
     active_halls = await db.scalar(select(func.count(Hall.id)).where(Hall.is_active == True))

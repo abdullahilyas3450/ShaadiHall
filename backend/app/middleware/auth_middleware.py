@@ -17,7 +17,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
         headers={"WWW-Authenticate": "Bearer"},
     )
     payload = AuthService.decode_token(token)
-    if payload is None:
+    if not payload or payload.get("type") == "refresh":
         raise credentials_exception
     
     email: str = payload.get("sub")
@@ -26,7 +26,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalars().first()
-    if user is None:
+    if not user or not user.is_active:
         raise credentials_exception
     return user
 

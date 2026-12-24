@@ -15,7 +15,7 @@ const Footer = () => {
               </span>
             </Link>
             <p className="text-gray-400 leading-relaxed">
-              Lahore's first AI-powered hall booking platform. Making your special day planning seamless and stress-free.
+              Lahore’s first AI-powered hall booking platform. Making your special day planning seamless and stress-free.
             </p>
           </div>
 

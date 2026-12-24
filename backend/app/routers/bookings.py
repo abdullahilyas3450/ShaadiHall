@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 from typing import List
 from ..database import get_db
 from ..models import Booking, User
-from ..schemas import BookingCreate, BookingResponse
+from ..schemas import BookingCreate, BookingResponse, CustomerBooking
 from ..services.booking_service import BookingService
 from ..middleware.auth_middleware import get_current_user
 from uuid import UUID
@@ -13,11 +14,15 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 
 @router.post("/", response_model=BookingResponse)
 async def create_booking(booking_data: BookingCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return await BookingService.create_booking(db, str(current_user.id), booking_data)
+    return await BookingService.create_booking(db, current_user, booking_data)
 
-@router.get("/me", response_model=List[BookingResponse])
+@router.get("/me", response_model=List[CustomerBooking])
 async def get_my_bookings(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
-    result = await db.execute(select(Booking).where(Booking.user_id == current_user.id).order_by(Booking.start_time.desc()))
+    result = await db.execute(
+        select(Booking).options(joinedload(Booking.hall))
+        .where(Booking.user_id == current_user.id)
+        .order_by(Booking.start_time.desc(), Booking.created_at.desc())
+    )
     return result.scalars().all()
 
 @router.patch("/{id}/cancel", response_model=BookingResponse)

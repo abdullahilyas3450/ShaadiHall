@@ -1,65 +1,24 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, ReactNode, useId } from "react";
 import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-interface ModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  title?: string;
-  children: React.ReactNode;
-  className?: string;
-}
-
-export const Modal = ({ isOpen, onClose, title, children, className }: ModalProps) => {
+export function Modal({isOpen, onClose, title, children}: {
+  isOpen: boolean; onClose: () => void; title: string; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
+    const dialog = ref.current!;
+    if (isOpen) dialog.showModal();
+    return () => dialog.close();
   }, [isOpen]);
-
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className={cn(
-              "relative bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]",
-              className
-            )}
-          >
-            <div className="flex items-center justify-between p-6 border-b">
-              {title && <h2 className="text-xl font-bold text-gray-900">{title}</h2>}
-              <button
-                onClick={onClose}
-                className="p-1 rounded-full hover:bg-gray-100 transition-colors"
-              >
-                <X className="h-6 w-6 text-gray-500" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-6">
-              {children}
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  );
-};
+  return <dialog ref={ref} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose(); }}
+    className="m-auto w-[94%] max-w-lg max-h-[92dvh] rounded-2xl text-gray-900 backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+    <div className="flex items-center justify-between p-5 border-b border-gray-100">
+      <h2 id={id} className="font-serif text-2xl">{title}</h2>
+      <button aria-label="Close" onClick={onClose} className="p-2"><X size={20}/></button>
+    </div>
+    <div className="p-5">{children}</div>
+  </dialog>;
+}

@@ -14,18 +14,19 @@ ShaadiHall simplifies the complex process of venue booking in Pakistan (starting
 ## ✨ Key Features
 
 ### 👤 For Customers
-- **AI Chat Agent**: Natural language conversation (English/Urdu/Hinglish) to find halls.
+- Browse venues at `/` without an account. Filter by area and guest count, sort by hourly rate, then sign in to reserve a selected hall. Sample photos are illustrative.
+- **AI Chat Agent**: Natural language conversation (English/Urdu/Roman Urdu) to find halls.
 - **Real-time Availability**: The agent cross-references booking schedules before recommending.
 - **Smart Filtering**: Filter by location (DHA, Gulberg, etc.), guest count, and budget.
-- **Instant Booking**: Secure your date directly through the chat interface.
+- **Booking review**: Check hall, guests, time and price before confirming in chat.
 - **Booking History**: Track your current and past hall bookings.
-- **Email Confirmations**: Automated receipts and booking details via SendGrid.
+- **Email Confirmations**: Automated receipts and booking details via optional Gmail SMTP for both booking paths.
 
 ### 🛠️ For Admins
 - **Dashboard**: Overview of total bookings, revenue, and active halls.
 - **Hall Management**: Add, edit, or deactivate halls in the marketplace.
 - **Live Booking Feed**: Real-time updates on new bookings via WebSockets.
-- **Analytics**: Statistics on popular locations and event types.
+- Search reservations by venue, customer or event and filter by status or start date.
 
 ## 🛠️ Tech Stack
 
@@ -33,13 +34,13 @@ ShaadiHall simplifies the complex process of venue booking in Pakistan (starting
 - **Framework**: Next.js 16 (App Router)
 - **Styling**: Tailwind CSS 4 + Framer Motion (for animations)
 - **Icons**: Lucide React
-- **State Management**: Zustand (Auth & UI state)
+- **State Management**: React context and hooks
 - **Client**: Axios with Interceptors for JWT management
 
 ### Backend
 - **Framework**: FastAPI (Python 3.12)
 - **AI Engine**: LangGraph + LangChain (Stateful Agent)
-- **LLM**: gemini 2.5 flash used via openrouter
+- **LLM**: OpenRouter free model router (`openrouter/free`)
 - **Database**: Supabase (PostgreSQL)
 - **ORM**: SQLAlchemy (Async)
 - **Real-time**: WebSockets for admin live feeds
@@ -55,7 +56,7 @@ ShaadiHall/
 │   │   ├── components/     # UI Components (Admin, Chat, Halls)
 │   │   ├── hooks/          # Custom React hooks (useChat, useAuth, etc.)
 │   │   ├── lib/            # API client & Utility functions
-│   │   └── store/          # Zustand stores
+│   │   └── store/          # Authentication context
 ├── backend/                 # FastAPI Application
 │   ├── app/
 │   │   ├── agent/          # LangGraph Agent logic (Nodes, Tools, Graph)
@@ -64,50 +65,69 @@ ShaadiHall/
 │   │   ├── services/       # Business logic layer
 │   │   ├── schemas/        # Pydantic validation models
 │   │   └── ws_manager.py   # WebSocket connection management
-└── supabase/                # Migrations & Database seeds
+└── supabase/                # Row-level security policy SQL
 ```
 
 ## 🚀 Getting Started
 
-### 1. Prerequisites
-- Node.js 18+
-- Python 3.12+
-- Supabase Account
-- openrouter API Key
+Use Python 3.12, Node.js 22 and a dedicated PostgreSQL database. Run commands from the repository root in separate terminals.
 
-### 2. Backend Setup
-1. Navigate to backend: `cd backend`
-2. Create virtual environment: `python -m venv venv`
-3. Activate venv: `source venv/bin/activate` (Linux) or `venv\Scripts\activate` (Windows)
-4. Install dependencies: `pip install -r requirements.txt`
-5. Configure `.env`:
-   ```env
-   DATABASE_URL=postgresql+asyncpg://...
-   SUPABASE_URL=...
-   SUPABASE_ANON_KEY=...
-   JWT_SECRET_KEY=...
-   ANTHROPIC_API_KEY=...
-   ```
-6. Run migrations (if applicable): `alembic upgrade head`
-7. Start server: `uvicorn app.main:app --reload`
+### Backend
 
-### 3. Frontend Setup
-1. Navigate to frontend: `cd frontend`
-2. Install dependencies: `npm install`
-3. Configure `.env.local`:
-   ```env
-   NEXT_PUBLIC_API_URL=http://localhost:8000
-   ```
-4. Start development server: `npm run dev`
+```sh
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest test_smoke
+cp -n .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
-## 🤖 AI Agent Workflow
+Set `JWT_SECRET_KEY` in `backend/.env` to the generated value. Set `DATABASE_URL` to a PostgreSQL asyncpg URL. The API connects directly to Postgres and does not require Supabase SDK keys. Set `CORS_ORIGINS` to a JSON array of allowed frontend origins without trailing slashes.
 
-The "Shaadi Agent" uses **LangGraph** to maintain conversation state. It has access to several tools:
-1. `search_available_halls`: Queries PostgreSQL with filters.
-2. `check_hall_availability`: Specific date/hall validation.
-3. `confirm_booking`: Securely writes booking record and triggers email.
+For a **new, isolated demo database only**, create the tables and load sample data with the following commands. These scripts do not migrate existing schemas or configure Supabase policies.
 
-The agent is designed to be proactive, asking for missing information (like guest count or date) if the user hasn't provided it.
+```sh
+python init_db.py
+python seed_csv.py
+uvicorn app.main:app --reload
+```
+
+Register through the UI. Initialization creates an inactive placeholder for historical bookings with a random password. It creates no default administrator. Review existing accounts created by older versions before using an existing database.
+
+`GET /health` checks process liveness. Use `GET /halls/` to check database connectivity. Chat requires `OPENROUTER_API_KEY`. Booking email requires both `EMAIL_SENDER` and `EMAIL_PASSWORD`. The API stores the last ten exchanges per account in PostgreSQL. Older local SQLite checkpoints are not imported. The chat table uses row-level security with no public policies. Use the table owner for the API or configure a dedicated backend role with appropriate access.
+
+### Phase 2 database upgrade
+
+For an existing PostgreSQL database, back it up and apply [backend/phase2.sql](backend/phase2.sql) as the schema owner before deploying the API. New demo databases get this automatically through `init_db.py`. The migration requires `btree_gist` and takes a table lock. If it reports invalid or overlapping bookings, review those reservations before retrying. No existing rows are automatically cancelled.
+
+Bookings use timezone-aware start and end timestamps. The UI uses Pakistan time and PKR. The database blocks overlapping pending and confirmed bookings for the same hall, allowing adjacent intervals. Conflicts return HTTP 409. Each API process uses up to five database connections.
+
+Run `python check_postgres.py` in the backend virtual environment with PostgreSQL tools (`initdb`, `pg_ctl`) on PATH. It creates a temporary local cluster, uses simulated model responses, and disables email. It never reads or modifies your configured database.
+
+After changing `requirements.in`, regenerate the Python 3.12 lock with `uv pip compile requirements.in -o requirements.txt` from the backend directory.
+
+### Frontend
+
+```sh
+cd frontend
+npm ci
+cp -n .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:3000. Set `NEXT_PUBLIC_API_URL` to the API origin before building. Use `npm run build` and `npm start` for a production preview. Never put secrets in public frontend variables.
+
+## Chat and the Phase 3 database upgrade
+
+On existing databases apply [backend/phase3.sql](backend/phase3.sql) after Phase 2 using the schema owner. New demo databases apply both migrations through `init_db.py`. The API needs access to the private `chat_reviews` table under the same RLS conditions as `chat_memory`.
+
+- The assistant is prompted to follow English, Roman Urdu and Urdu script. Search uses a total PKR budget and Lahore time. It requests missing details one at a time.
+- Each model turn has a 25-second timeout and can call at most one tool. The server renders tool results directly. Recent context is limited to 6,500 characters from the last ten turns, plus the new message. Chat text may be sent to the OpenRouter model. Use fictional contact details for the demo.
+- Type **My bookings** or **meri bookings** to see the ten most recent reservations. Use **Review cancellation** to select one. These actions work without an AI key. The My Bookings page shows the complete history.
+- A booking review is a quote, not a hold. Only the latest review for an account is valid. It expires after ten minutes and is consumed on confirmation or dismissal. An expired review is unusable but may remain in the private table until replaced or the user is deleted.
+- The model cannot commit a booking or a cancellation. The chat buttons submit the review ID and a boolean decision to `POST /chat/decision`. The API checks the signed-in owner and revalidates the price and slot. Typed messages alone never finalize a change. Type **review** to retrieve an active review after reloading.
 
 ## 📄 License
 This project is for demonstration purposes. All rights reserved.

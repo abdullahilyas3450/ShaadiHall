@@ -4,7 +4,6 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthContext } from "@/store/authStore";
 import { NavBar } from "@/components/layout/NavBar";
-import { ChatWidget } from "@/components/chat/ChatWidget";
 import { Spinner } from "@/components/ui/Spinner";
 
 export default function UserLayout({
@@ -34,10 +33,9 @@ export default function UserLayout({
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       <NavBar />
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 md:py-8">
         {children}
       </main>
-      <ChatWidget />
     </div>
   );
 }

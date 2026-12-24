@@ -18,7 +18,7 @@ export const Spinner = ({ size = 'md', className }: SpinnerProps) => {
   };
 
   return (
-    <div className={cn("flex justify-center items-center", className)}>
+    <div role="status" aria-label="Loading" className={cn("flex justify-center items-center", className)}>
       <Loader2 className={cn("animate-spin text-blue-600", sizes[size])} />
     </div>
   );

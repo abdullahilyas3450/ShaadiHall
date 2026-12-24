@@ -1,7 +1,7 @@
 from .schemas import (
     UserCreate, UserResponse, Token, TokenRefresh, TokenData, LoginRequest,
     HallCreate, HallUpdate, HallResponse,
-    BookingCreate, BookingResponse, BookingWithDetails,
+    BookingCreate, CustomerBooking, BookingResponse, BookingWithDetails,
     AdminStats,
     ChatMessage, ChatRequest, ChatResponse
 )

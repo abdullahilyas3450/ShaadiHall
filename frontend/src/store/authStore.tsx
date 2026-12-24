@@ -2,7 +2,9 @@
 
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from "react";
 import { User } from "@/types";
-import { decodeToken, clearTokens } from "@/lib/auth";
+import { clearTokens } from "@/lib/auth";
+
+import api from "@/lib/api";
 
 interface AuthState {
   user: User | null;
@@ -58,19 +60,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (token) {
-      const payload = decodeToken(token);
-      if (payload && payload.exp * 1000 > Date.now()) {
-        // Mock user from token payload if we don't want to call /auth/me
-        // but it's better to fetch user profile
-        // For now, let's assume we fetch it or the layout handles it
-      } else {
-        clearTokens();
-        dispatch({ type: "LOGOUT" });
-      }
+    const controller = new AbortController();
+    if (localStorage.getItem("access_token")) {
+      api.get<User>("/auth/me", { signal: controller.signal, timeout: 10000 })
+        .then(({ data }) => {
+          if (!controller.signal.aborted) dispatch({ type: "LOGIN", payload: data });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) dispatch({ type: "LOGOUT" });
+        });
+    } else {
+      dispatch({ type: "LOGOUT" });
     }
-    dispatch({ type: "SET_LOADING", payload: false });
+    return () => controller.abort();
   }, []);
 
   const login = (user: User) => dispatch({ type: "LOGIN", payload: user });

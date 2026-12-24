@@ -9,17 +9,14 @@ export const useHalls = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchHalls = async () => {
-    setIsLoading(true);
-    try {
-      const response = await api.get("/halls");
-      setHalls(response.data);
-    } catch (err: any) {
-      setError("Failed to fetch halls");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const fetchHalls = () =>
+    api.get<Hall[]>("/halls/")
+      .then(({ data }) => {
+        setHalls(data);
+        setError(null);
+      })
+      .catch(() => setError("Failed to fetch halls"))
+      .finally(() => setIsLoading(false));
 
   useEffect(() => {
     fetchHalls();
