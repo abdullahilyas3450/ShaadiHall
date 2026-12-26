@@ -1,3 +1,4 @@
+from uuid import UUID
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
 from pydantic import Field
@@ -10,6 +11,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
+    CONTRACTOR_HALLS: dict[UUID, UUID] = Field(default_factory=dict)
     OPENROUTER_API_KEY: str = ""
     EMAIL_SENDER: str = ""
     EMAIL_PASSWORD: str = ""

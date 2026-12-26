@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: shaadihall-demo
+    runtime: python
+    plan: free
+    region: singapore
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci --include=dev && SHAADI_EXPORT=1 NEXT_PUBLIC_API_URL=/api npm run build
+    startCommand: cd backend && uvicorn hosted:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log --log-level warning
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "[]"
+      - key: CONTRACTOR_HALLS
+        value: "{}"

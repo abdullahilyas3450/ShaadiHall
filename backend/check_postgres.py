@@ -137,13 +137,13 @@ def check():
         print("Chat search, cancellation, memory isolation, AI booking and adjacent slots passed")
 
 
-if __name__ == "__main__":
+def with_database(run):
     os.chdir(Path(__file__).resolve().parent)
     with TemporaryDirectory(prefix="shaadi-", dir="/tmp") as root:
         cluster = root + "/db"
         os.environ.update(DATABASE_URL=f"postgresql+asyncpg:///postgres?host={root}",
                           JWT_SECRET_KEY=secrets.token_urlsafe(48), OPENROUTER_API_KEY="offline",
-                          EMAIL_PASSWORD="", EMAIL_SENDER="")
+                          EMAIL_PASSWORD="", EMAIL_SENDER="", CONTRACTOR_HALLS="{}")
         subprocess.run(["initdb", "-D", cluster, "--auth-local=trust", "--auth-host=reject",
                         "--no-locale", "-E", "UTF8"], check=True, stdout=subprocess.DEVNULL)
         ctl = ["pg_ctl", "-D", cluster]
@@ -151,6 +151,10 @@ if __name__ == "__main__":
         try:
             for script in ("init_db.py", "init_db.py", "seed_csv.py"):
                 subprocess.run([sys.executable, script], check=True)
-            check()
+            run(root)
         finally:
             subprocess.run(ctl + ["stop"], check=True)
+
+
+if __name__ == "__main__":
+    with_database(lambda root: check())

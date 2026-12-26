@@ -1,3 +1,4 @@
+from ..config import settings
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, ForeignKey, Numeric, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
@@ -17,6 +18,10 @@ class User(Base):
 
     bookings = relationship("Booking", back_populates="user")
     admin_profile = relationship("Admin", back_populates="user", uselist=False)
+
+    @property
+    def has_schedule(self):
+        return self.id in settings.CONTRACTOR_HALLS
 
     __table_args__ = (
         CheckConstraint("role IN ('user', 'admin')", name="check_user_role"),

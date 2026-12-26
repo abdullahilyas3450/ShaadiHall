@@ -1,14 +1,15 @@
 # ShaadiHall project handoff
 
-Updated 2026-12-24. **Phase 4 frontend and UX is complete locally. Next is Phase 5, end-to-end QA and demo preparation.**
+Updated 2026-12-25. **Phase 6 deployment preparation passed locally. Remote launch and verification pending.**
 
-ShaadiHall is a Lahore wedding and event venue marketplace with manual booking, an AI assistant and an admin dashboard. The owner wants a polished live demo that customers and contractors can try. Work through the phases in order and keep deployment at **$0/month**. Hosting is undecided. Vercel and Railway were suggestions. Recheck free-tier eligibility, usage limits, sleep behavior, WebSocket and email support before choosing. No service has been deployed.
+ShaadiHall is a Lahore wedding and event venue marketplace with manual booking, an AI assistant and an admin dashboard. The owner wants a polished live demo that customers and contractors can try. Work through the phases in order and keep deployment at **$0/month**. The owner approved publishing a new branch and a $0 public demo. No paid resources.
 
-## Workspace state
+## Phase 6 handoff
 
-- Phases 1–4 are committed locally on `dev` in `Complete ShaadiHall phases 1–4 for the customer and admin demo`, based on `5c3f966`. This checkpoint has not been pushed or deployed. Continue with Phase 5 in this checkout.
-- The checkpoint includes both SQL migrations, the chat review service, dependency source, tests, environment examples and four venue images. Old duplicate components, CSV services and a tracked SQLite checkpoint were intentionally removed. The local ignored `.phase1-backup/` contains backups and potentially private data. Keep it out of builds and Git.
-- See [README.md](README.md) for setup. No live Supabase database was modified. For an existing database, back up first and apply [phase2.sql](backend/phase2.sql) then [phase3.sql](backend/phase3.sql) as schema owner before deployment. New isolated demo databases use `init_db.py` and `seed_csv.py`. No default admin is created.
+- Phase 1–4 checkpoint `92b208e` is on origin/dev. Phase 5 and hosting changes are on `phase6-demo`. The interactive local demo was stopped and its database discarded.
+- Follow [DEPLOYMENT.md](DEPLOYMENT.md) for Render Free and Neon Free. The exported Next site and FastAPI share an origin. The WebSocket authenticates with the first message and closes at token expiry. Deploy client and API together.
+- Local lint, both builds, all four smoke tests, PostgreSQL checks and Chrome QA against both server layouts passed. No hosted service or database has been verified yet. No live Supabase changes. Keep `.phase1-backup/` private and out of Git. Only use fresh demo data.
+- Existing databases require backups and phase2.sql then phase3.sql before use. The demo uses a fresh isolated database. No default admin.
 
 ## Phase 4 handoff
 
@@ -17,11 +18,14 @@ ShaadiHall is a Lahore wedding and event venue marketplace with manual booking, 
 - The shared catalogue replaces HallGrid. Responsive navigation replaces the duplicate admin sidebar. The widget uses a mobile header launcher and hides on full chat. Reservations use native dialogs, PKT input and hourly totals. Admin search and filters run locally across all API pages for this demo. Revisit this strategy before scaling. Dashboard booking value represents confirmed reservations, not payments.
 - Frontend lint, TypeScript and production build passed with Node 22. Temporary Playwright checks in headless Chrome with mocked HTTP responses passed at 1366 and 375 px widths. Covered landing and search, selected venue through login, Escape dismissal, booking submission with PKT conversion, history, session restoration, role redirects, Urdu input, widget response, dashboard, booking filters, edit dialog, logout and venue error retry. WebSocket offline state was visible. The temporary script and screenshots are outside the repository.
 
-## Phase 5 starting point
+## Phase 5 handoff
 
-1. Use an isolated local database and safe demo accounts. Check the seeded records, replace private or stale data, and define restricted contractor permissions before sharing access. Do not expose a full admin login publicly.
-2. Exercise the frontend against the actual API, including registration, expired tokens, booking conflicts, cancellation, chat review expiry and replay, administrator edits, and live WebSocket delivery. Check model responses in all three languages and optional email separately. The browser checks used fixtures and did not verify these integrations.
-3. Phase 6 covers hosting, deployment and live verification. Recheck free tiers at that point.
+- Rechecked all local suites successfully. [Interactive demo instructions](README.md#run-the-interactive-local-demo) use `backend/local_demo.py` and a disposable cluster. Verified all three logins in Chrome, matching Royal Garden Hall reservation times in both views and the connected admin feed. Each run creates fresh credentials.
+
+- Fresh seeds remove customer and venue contact fields, use demo event identifiers, and include past, upcoming and cancelled reservations at 18:00–23:00 PKT relative to initialization. Existing databases and Git history are unchanged. Use a new demo database.
+- Contractor access is an extra permission on ordinary users. The backend environment maps a verified account UUID to one venue UUID via `CONTRACTOR_HALLS`. No schema change. The Schedule link opens a read-only view of current and upcoming active slots. See [README.md](README.md#contractor-demo-and-browser-qa) for assignment, revocation, walkthrough and test commands.
+- Production build, lint, four smoke tests including mocked SMTP, and disposable PostgreSQL integration passed. The new Chrome suite runs against Next, FastAPI and PostgreSQL on loopback with random credentials. It checks mobile registration, expired JWT refresh, PKT price and time, 409 conflict, admin WebSocket delivery and edits, contractor scope and redaction, cancellation review expiry, confirmation, replay and offline fallback in all three languages. No live database was accessed.
+- Next verify live English, Urdu and Roman Urdu model turns with an OpenRouter key and optional SMTP delivery with a controlled test mailbox and authorization. Credentials were unavailable. Phase 6 covers hosting research, deployment and live verification within the zero-cost constraint.
 
 ### Venue image source
 

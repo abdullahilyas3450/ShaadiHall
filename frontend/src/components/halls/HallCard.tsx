@@ -5,7 +5,7 @@ import { formatCurrency } from "@/lib/utils";
 import { VenuePhoto } from "./VenuePhoto";
 
 export function HallCard({ hall, onBook }: { hall: Hall; onBook?: (hall: Hall) => void }) {
-  const href = onBook ? `/halls/${hall.id}` : `/login?hall=${hall.id}`;
+  const href = onBook ? `/venue?id=${hall.id}` : `/login?hall=${hall.id}`;
   return <article className="bg-white rounded-2xl overflow-hidden border border-gray-200 flex flex-col hover:shadow-lg transition-shadow">
     <div className="relative aspect-[1.8]"><VenuePhoto hall={hall}/></div>
     <div className="p-5 flex-1 flex flex-col gap-3">

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useHallDetails } from "@/hooks/useHalls";
 import { VenuePhoto } from "@/components/halls/VenuePhoto";
 import { BookingModal } from "@/components/halls/BookingModal";
@@ -10,7 +10,16 @@ import { Spinner } from "@/components/ui/Spinner";
 import { formatCurrency } from "@/lib/utils";
 
 export default function HallDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  return <Suspense fallback={<Spinner/>}><Venue /></Suspense>;
+}
+
+function Venue() {
+  const id = useSearchParams().get("id") ?? "";
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return <Link href="/halls">Choose a venue</Link>;
+  return <Details key={id} id={id}/>;
+}
+
+function Details({ id }: { id: string }) {
   const { hall, isLoading } = useHallDetails(id);
   const [open, setOpen] = useState(false);
   if (isLoading) return <Spinner/>;

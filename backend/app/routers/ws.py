@@ -1,3 +1,6 @@
+import asyncio
+import time
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from ..database import AsyncSessionLocal
@@ -8,8 +11,14 @@ from ..ws_manager import manager
 router = APIRouter(prefix="/ws", tags=["websocket"])
 
 @router.websocket("/admin/bookings")
-async def websocket_admin_bookings(websocket: WebSocket, token: str = None):
-    if not token:
+async def websocket_admin_bookings(websocket: WebSocket):
+    # Keep bearer tokens out of reverse proxy request URLs.
+    await websocket.accept()
+    try:
+        token = await asyncio.wait_for(websocket.receive_text(), timeout=8)
+    except WebSocketDisconnect:
+        return
+    except (TimeoutError, KeyError):
         await websocket.close(code=1008)
         return
 
@@ -26,9 +35,14 @@ async def websocket_admin_bookings(websocket: WebSocket, token: str = None):
         await websocket.close(code=1008)
         return
 
-    await manager.connect(websocket, is_admin=True)
+    await manager.connect_admin(websocket)
     try:
-        while True:
-            await websocket.receive_text()
+        async with asyncio.timeout(max(0, payload["exp"] - time.time())):
+            while True:
+                await websocket.receive_text()
+    except TimeoutError:
+        await websocket.close(code=4001)
     except WebSocketDisconnect:
+        pass
+    finally:
         manager.disconnect(websocket)

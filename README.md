@@ -7,6 +7,8 @@ An AI-powered event hall booking marketplace where customers interact with a sop
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.111-green?style=for-the-badge&logo=fastapi)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Agent-blue?style=for-the-badge)
 
+See [Deployment](DEPLOYMENT.md) for the free hosted demo and local deployment checks.
+
 ## 💡 Overview
 
 ShaadiHall simplifies the complex process of venue booking in Pakistan (starting with Lahore). Instead of browsing endless static lists, users can simply chat with our "Shaadi Agent" who understands natural language, filters halls based on real-time availability, budget, and capacity, and handles the booking process from start to finish.
@@ -128,6 +130,37 @@ On existing databases apply [backend/phase3.sql](backend/phase3.sql) after Phase
 - Type **My bookings** or **meri bookings** to see the ten most recent reservations. Use **Review cancellation** to select one. These actions work without an AI key. The My Bookings page shows the complete history.
 - A booking review is a quote, not a hold. Only the latest review for an account is valid. It expires after ten minutes and is consumed on confirmation or dismissal. An expired review is unusable but may remain in the private table until replaced or the user is deleted.
 - The model cannot commit a booking or a cancellation. The chat buttons submit the review ID and a boolean decision to `POST /chat/decision`. The API checks the signed-in owner and revalidates the price and slot. Typed messages alone never finalize a change. Type **review** to retrieve an active review after reloading.
+
+## Contractor demo and browser QA
+
+Use a fresh demo database. The seed contains 50 sample venues and 21 reservations dated relative to initialization in Pakistan time. Existing databases retain their old rows. Treat listings, ratings and photos as illustrative.
+
+1. Register separate customer and contractor accounts with fictional details. Keep admin credentials private.
+2. Verify the contractor's account UUID with the account holder and the demo database owner. Registration does not verify email ownership. Find the venue UUID in `GET /halls/`.
+3. Set `CONTRACTOR_HALLS` in the backend environment to a JSON object mapping user UUIDs to venue UUIDs, for example `{"<user-uuid>":"<hall-uuid>"}` with both placeholders replaced. Restart the API and reload the browser. Remove the entry and restart to revoke access.
+4. Book the assigned venue as the customer. Open **Schedule** as the contractor. The account keeps ordinary customer features and gains read-only access to that venue's current and future active time slots and statuses. Customer names, notes, titles, contacts and amounts are excluded. Cancel via **My bookings** or chat, then refresh **Schedule** to see the slot disappear.
+
+### Run the interactive local demo
+
+With dependencies installed, use the following commands from the project root. Stop other servers on ports 3000 and 18000 first. The build must use the API URL shown here.
+
+```sh
+(cd frontend && NEXT_PUBLIC_API_URL=http://127.0.0.1:18000 npm run build)
+(cd backend && PATH="/usr/lib/postgresql/16/bin:$PATH" .venv/bin/python local_demo.py)
+```
+
+Open http://127.0.0.1:3000/login with the temporary credentials printed in the terminal. Use separate browser profiles for simultaneous sessions. The customer and contractor share a Royal Garden Hall reservation. Keep the admin login private. Ctrl+C stops the demo and discards the temporary database. AI provider requests and outgoing email are disabled.
+
+### Automated browser QA
+
+For automated QA, install dependencies as above and have Google Chrome and PostgreSQL server and client tools installed. Run from the project root with ports 13000 and 18000 free.
+
+```sh
+(cd frontend && NEXT_PUBLIC_API_URL=http://127.0.0.1:18000 npm run build)
+(cd backend && PATH="/usr/lib/postgresql/16/bin:$PATH" .venv/bin/python check_browser.py)
+```
+
+The suite starts loopback servers and a disposable database, generates temporary passwords, and disables email and model calls. Rebuild with your intended API URL before using the production build elsewhere.
 
 ## 📄 License
 This project is for demonstration purposes. All rights reserved.

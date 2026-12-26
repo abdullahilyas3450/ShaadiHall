@@ -24,7 +24,7 @@ export default function RegisterPage() {
     e.preventDefault();
     try {
       await register(formData);
-      router.replace(hall ? `/halls/${hall}` : "/halls");
+      router.replace(hall ? `/venue?id=${hall}` : "/halls");
     } catch {
       // Error handled by hook
     }

@@ -55,7 +55,7 @@ def _send_confirmation_email(
           </tr>
         </table>
         <p>Thank you for booking with us. Please contact us if you need any changes.</p>
-        <p style="color:#888;font-size:12px">ShadiHall.pk — Lahore's Premier Booking Platform</p>
+        <p style="color:#888;font-size:12px">ShaadiHall.com — Lahore's Premier Booking Platform</p>
       </div>
     </body></html>
     """

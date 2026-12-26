@@ -24,7 +24,7 @@ export default function LoginPage() {
       if (user.role === 'admin') {
         router.push("/admin/dashboard");
       } else {
-        router.replace(hall ? `/halls/${hall}` : "/halls");
+        router.replace(hall ? `/venue?id=${hall}` : "/halls");
       }
     } catch {
       // Error handled by hook

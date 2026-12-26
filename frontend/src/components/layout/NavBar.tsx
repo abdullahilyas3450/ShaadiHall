@@ -22,6 +22,7 @@ export function NavBar() {
           className="rounded-full px-3 py-2 hover:bg-gray-50 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-600">{label}</Link>)}
       </div>
       <div className="flex items-center gap-1 sm:gap-3">
+        {user?.has_schedule && <Link className="underline" href="/schedule">Schedule</Link>}
         {user?.role === "admin" && <Link className="underline" href={admin ? "/halls" : "/admin/dashboard"}>{admin ? "User view" : "Admin"}</Link>}
         <span className="hidden lg:block max-w-36 truncate">{user?.full_name}</span>
         {!admin && path !== "/chat" && <ChatWidget/>}

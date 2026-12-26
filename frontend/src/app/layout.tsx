@@ -15,6 +15,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full bg-gray-50">
       <body className="h-full antialiased text-gray-900">
+        {process.env.SHAADI_EXPORT === "1" && (
+          <aside className="bg-blue-50 px-4 py-2 text-center text-sm text-blue-700">
+            Demo only · Reservations are simulated. Use fictional contact details and a unique password.
+          </aside>
+        )}
         <AuthProvider>
           {children}
         </AuthProvider>

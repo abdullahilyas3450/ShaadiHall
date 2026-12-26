@@ -36,3 +36,19 @@ class StartupTests(unittest.TestCase):
     def test_agent_import(self):
         from app.agent.graph import get_graph
         self.assertTrue(callable(get_graph))
+
+    def test_confirmation_email(self):
+        from app.agent import utility
+
+        args = ("guest@example.com", "A & B", "123", "Hall", "June 15", "Wedding", 100)
+        with patch.object(utility.smtplib, "SMTP") as smtp:
+            self.assertEqual(utility._send_confirmation_email(*args), "disabled")
+            smtp.assert_not_called()
+            with patch.object(utility, "EMAIL_SENDER", "demo@example.com"), \
+                    patch.object(utility, "EMAIL_PASSWORD", "offline"):
+                self.assertEqual(utility._send_confirmation_email(*args), "sent")
+                server = smtp.return_value.__enter__.return_value
+                server.starttls.assert_called_once()
+                self.assertEqual(server.sendmail.call_args.args[:2], ("demo@example.com", args[0]))
+                server.sendmail.side_effect = OSError()
+                self.assertEqual(utility._send_confirmation_email(*args), "failed")

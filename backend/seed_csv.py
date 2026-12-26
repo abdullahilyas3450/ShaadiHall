@@ -1,6 +1,7 @@
 import asyncio
 import csv
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select
@@ -57,6 +58,7 @@ async def seed_data():
         print(f"Seeded {len(halls_mapping)} halls.")
 
         print("Reading bookings.csv...")
+        today = datetime.now(ZoneInfo("Asia/Karachi")).replace(hour=0, minute=0, second=0, microsecond=0)
         bookings_count = 0
         with open('app/data/bookings.csv', mode='r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
@@ -65,28 +67,20 @@ async def seed_data():
                 if not hall_uuid:
                     continue
                 
-                event_date = datetime.strptime(row['event_date'], '%Y-%m-%d').replace(tzinfo=timezone.utc)
-                start_time = event_date + timedelta(hours=18)
-                end_time = event_date + timedelta(hours=23)
-                duration_hours = Decimal(5)
-                
-                total_price = price_mapping[hall_uuid] * duration_hours
-
-                notes = f"Customer: {row['customer_name']}, Phone: {row['customer_phone']}, Email: {row['customer_email']}, Guests: {row['guests']}"
-
-                status = row['status'].lower()
-                if status not in ['confirmed', 'cancelled', 'pending']:
-                    status = 'confirmed'
+                start_time = today + timedelta(days=int(row["days_from_today"]), hours=18)
+                end_time = start_time + timedelta(hours=5)
+                total_price = price_mapping[hall_uuid] * 5
 
                 booking = Booking(
                     user_id=default_user.id,
                     hall_id=hall_uuid,
-                    title=f"{row['event_type']} - {row['customer_name']}",
+                    title=f"{row['event_type']} | Demo {row['booking_id']}",
                     start_time=start_time,
                     end_time=end_time,
-                    status=status,
+                    status=row["status"],
                     total_price=total_price,
-                    notes=notes
+                    created_at=min(today, start_time) - timedelta(days=7),
+                    notes=f"Guests: {row['guests']}"
                 )
                 session.add(booking)
                 bookings_count += 1

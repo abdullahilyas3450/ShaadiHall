@@ -17,6 +17,7 @@ class UserCreate(UserBase):
     password: str
 
 class UserResponse(UserBase):
+    has_schedule: bool = False
     id: UUID
     role: str
     is_active: bool

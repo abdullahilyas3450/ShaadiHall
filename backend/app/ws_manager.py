@@ -6,10 +6,9 @@ class ConnectionManager:
     def __init__(self):
         self.active_admin_connections: List[WebSocket] = []
 
-    async def connect(self, websocket: WebSocket, is_admin: bool):
-        await websocket.accept()
-        if is_admin:
-            self.active_admin_connections.append(websocket)
+    async def connect_admin(self, websocket: WebSocket):
+        await websocket.send_json({"type": "CONNECTED"})
+        self.active_admin_connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
         if websocket in self.active_admin_connections:

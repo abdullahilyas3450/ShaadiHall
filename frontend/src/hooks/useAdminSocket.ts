@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { LiveBooking } from "@/components/admin/LiveFeed";
-import { apiUrl } from "@/lib/api";
+import api, { apiUrl } from "@/lib/api";
 
 export const useAdminSocket = () => {
   const [connected, setConnected] = useState(false);
@@ -19,11 +19,11 @@ export const useAdminSocket = () => {
 
       const url = new URL(apiUrl + "/ws/admin/bookings", window.location.origin);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-      url.searchParams.set("token", token);
       socket = new WebSocket(url);
-      socket.onopen = () => setConnected(true);
+      socket.onopen = () => socket?.send(token);
       socket.onmessage = (event) => {
         const data = JSON.parse(event.data);
+        if (data.type === "CONNECTED") setConnected(true);
         if (data.type === "NEW_BOOKING") {
           setLiveBookings((prev) => [
             { ...data.booking, timestamp: Date.now() },
@@ -34,7 +34,15 @@ export const useAdminSocket = () => {
       socket.onclose = (event) => {
         if (!disposed) setConnected(false);
         if (!disposed && event.code !== 1008) {
-          retry = window.setTimeout(connect, 3000);
+          retry = window.setTimeout(async () => {
+            // Let the HTTP interceptor refresh expired access before reconnecting.
+            try {
+              await api.get("/auth/me");
+              connect();
+            } catch {
+              if (!disposed) retry = window.setTimeout(connect, 5000);
+            }
+          }, 3000);
         }
       };
     }
